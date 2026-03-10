@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>משחק דגלי המזרח התיכון</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 30px 0 10px;
+            font-size: 2.2rem;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .status-bar {
+            display: flex;
+            gap: 30px;
+            margin: 15px 0 20px;
+            font-size: 1.2rem;
+        }
+
+        .status-bar span {
+            background: rgba(255,255,255,0.1);
+            padding: 8px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .lives { color: #ff6b6b; }
+        .round { color: #74b9ff; }
+        .score { color: #55efc4; }
+
+        .hearts {
+            font-size: 1.5rem;
+            letter-spacing: 4px;
+        }
+
+        .question {
+            font-size: 2rem;
+            margin: 20px 0 30px;
+            padding: 15px 40px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .flags-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 800px;
+            width: 90%;
+            margin-bottom: 40px;
+        }
+
+        .flag-card {
+            cursor: pointer;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 3px solid rgba(255,255,255,0.2);
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.05);
+            aspect-ratio: 3/2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .flag-card:hover {
+            transform: scale(1.05);
+            border-color: #74b9ff;
+            box-shadow: 0 5px 20px rgba(116, 185, 255, 0.4);
+        }
+
+        .flag-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .flag-card.correct {
+            border-color: #55efc4;
+            box-shadow: 0 0 25px rgba(85, 239, 196, 0.6);
+            animation: pulse-green 0.5s;
+        }
+
+        .flag-card.wrong {
+            border-color: #ff6b6b;
+            box-shadow: 0 0 25px rgba(255, 107, 107, 0.6);
+            animation: shake 0.5s;
+        }
+
+        .flag-card.matched {
+            opacity: 0.3;
+            pointer-events: none;
+            border-color: #55efc4;
+        }
+
+        .flag-card.disabled {
+            pointer-events: none;
+        }
+
+        @keyframes pulse-green {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .overlay.active { display: flex; }
+
+        .overlay h2 {
+            font-size: 3rem;
+            text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+        }
+
+        .overlay p {
+            font-size: 1.5rem;
+            opacity: 0.8;
+        }
+
+        .btn {
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #55efc4, #00b894);
+            color: #2d3436;
+        }
+
+        .btn-restart {
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: #fff;
+        }
+
+        .btn:hover { transform: scale(1.08); box-shadow: 0 5px 25px rgba(0,0,0,0.3); }
+
+        .result-text.win { color: #55efc4; }
+        .result-text.lose { color: #ff6b6b; }
+
+        @media (max-width: 600px) {
+            h1 { font-size: 1.5rem; }
+            .question { font-size: 1.4rem; padding: 10px 20px; }
+            .flags-grid { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+            .status-bar { gap: 10px; font-size: 0.9rem; }
+            .status-bar span { padding: 5px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>🏳️ משחק דגלי המזרח התיכון 🏳️</h1>
+
+<div class="status-bar">
+    <span class="round">סיבוב: <b id="round">1</b> / 16</span>
+    <span class="lives"><span class="hearts" id="hearts">❤️❤️❤️❤️❤️</span></span>
+    <span class="score">ניקוד: <b id="score">0</b></span>
+</div>
+
+<div class="question" id="question">לחצו על הדגל של: <b id="country-name"></b></div>
+
+<div class="flags-grid" id="flags-grid"></div>
+
+<!-- Start Screen -->
+<div class="overlay active" id="start-screen">
+    <h2>🏳️ דגלי המזרח התיכון</h2>
+    <p>התאימו בין שם המדינה לדגל שלה</p>
+    <p>16 סיבובים | 5 חיים</p>
+    <button class="btn btn-start" onclick="startGame()">התחל משחק</button>
+</div>
+
+<!-- Game Over Screen -->
+<div class="overlay" id="gameover-screen">
+    <h2 class="result-text" id="result-title"></h2>
+    <p id="result-msg"></p>
+    <p>ניקוד סופי: <b id="final-score"></b></p>
+    <button class="btn btn-restart" onclick="startGame()">START OVER</button>
+</div>
+
+<script>
+const countries = [
+    { name: "ישראל", code: "il" },
+    { name: "לבנון", code: "lb" },
+    { name: "סוריה", code: "sy" },
+    { name: "ירדן", code: "jo" },
+    { name: "מצרים", code: "eg" },
+    { name: "ערב הסעודית", code: "sa" },
+    { name: "איחוד האמירויות", code: "ae" },
+    { name: "קטר", code: "qa" },
+    { name: "כווית", code: "kw" },
+    { name: "בחריין", code: "bh" },
+    { name: "עומאן", code: "om" },
+    { name: "תימן", code: "ye" },
+    { name: "טורקיה", code: "tr" },
+    { name: "איראן", code: "ir" },
+    { name: "עיראק", code: "iq" },
+    { name: "הרשות הפלסטינית", code: "ps" }
+];
+
+let lives, score, currentRound, order, answered;
+
+function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+function flagUrl(code) {
+    return `https://flagcdn.com/w320/${code}.png`;
+}
+
+function startGame() {
+    lives = 5;
+    score = 0;
+    currentRound = 0;
+    answered = new Set();
+    order = shuffle(countries);
+
+    document.getElementById('start-screen').classList.remove('active');
+    document.getElementById('gameover-screen').classList.remove('active');
+
+    updateUI();
+    buildGrid();
+    nextRound();
+}
+
+function updateUI() {
+    document.getElementById('round').textContent = currentRound + 1;
+    document.getElementById('score').textContent = score;
+    document.getElementById('hearts').textContent = '❤️'.repeat(lives) + '🖤'.repeat(5 - lives);
+}
+
+function buildGrid() {
+    const grid = document.getElementById('flags-grid');
+    grid.innerHTML = '';
+    const shuffledForDisplay = shuffle(countries);
+    shuffledForDisplay.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'flag-card';
+        card.dataset.code = c.code;
+        card.innerHTML = `<img src="${flagUrl(c.code)}" alt="flag" loading="eager">`;
+        card.addEventListener('click', () => handleClick(c.code, card));
+        grid.appendChild(card);
+    });
+}
+
+function nextRound() {
+    if (currentRound >= 16) {
+        endGame(true);
+        return;
+    }
+
+    const target = order[currentRound];
+    document.getElementById('country-name').textContent = target.name;
+    updateUI();
+
+    // Enable all non-matched cards
+    document.querySelectorAll('.flag-card').forEach(card => {
+        if (!card.classList.contains('matched')) {
+            card.classList.remove('correct', 'wrong', 'disabled');
+        }
+    });
+}
+
+function handleClick(code, card) {
+    if (card.classList.contains('matched') || card.classList.contains('disabled')) return;
+
+    const target = order[currentRound];
+
+    if (code === target.code) {
+        // Correct
+        card.classList.add('correct', 'matched');
+        score++;
+        currentRound++;
+
+        // Disable all cards briefly
+        document.querySelectorAll('.flag-card').forEach(c => c.classList.add('disabled'));
+
+        setTimeout(() => {
+            nextRound();
+        }, 600);
+    } else {
+        // Wrong
+        card.classList.add('wrong');
+        lives--;
+        updateUI();
+
+        if (lives <= 0) {
+            setTimeout(() => endGame(false), 500);
+            return;
+        }
+
+        // Disable briefly then re-enable
+        document.querySelectorAll('.flag-card').forEach(c => c.classList.add('disabled'));
+        setTimeout(() => {
+            card.classList.remove('wrong');
+            document.querySelectorAll('.flag-card').forEach(c => {
+                if (!c.classList.contains('matched')) c.classList.remove('disabled');
+            });
+        }, 600);
+    }
+}
+
+function endGame(won) {
+    const screen = document.getElementById('gameover-screen');
+    const title = document.getElementById('result-title');
+    const msg = document.getElementById('result-msg');
+
+    if (won) {
+        title.textContent = '🎉 כל הכבוד! 🎉';
+        title.className = 'result-text win';
+        msg.textContent = `סיימתם את כל 16 הסיבובים עם ${lives} חיים!`;
+    } else {
+        title.textContent = '💔 נגמרו החיים 💔';
+        title.className = 'result-text lose';
+        msg.textContent = `הגעתם לסיבוב ${currentRound + 1} מתוך 16`;
+    }
+
+    document.getElementById('final-score').textContent = score;
+    screen.classList.add('active');
+}
+</script>
+
+</body>
+</html>
